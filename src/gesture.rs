@@ -7,6 +7,23 @@ pub enum Gesture {
     Point,
     Peace,
     Little,
+    RockNRoll,
+}
+
+// マップの条件。Any はその手の形を問わない
+#[derive(Clone, Copy)]
+pub enum Cond {
+    Any,
+    Is(Gesture),
+}
+
+impl Cond {
+    pub fn matches(&self, gesture: Option<Gesture>) -> bool {
+        match self {
+            Cond::Any => true,
+            Cond::Is(g) => gesture == Some(*g),
+        }
+    }
 }
 
 // 2点間の距離
@@ -17,7 +34,7 @@ fn dist(a: xr::Vector3f, b: xr::Vector3f) -> f32 {
 fn extended(j: &xr::HandJointLocations, prox: xr::HandJoint, tip: xr::HandJoint) -> bool {
     let p = |h: xr::HandJoint| j[h.into_raw() as usize].pose.position;
     let w = p(xr::HandJoint::WRIST);
-    dist(w, p(tip)) / dist(w, p(prox)) > 1.8
+    dist(w, p(tip)) / dist(w, p(prox)) > 1.81
 }
 
 pub fn detect(j: &xr::HandJointLocations) -> Option<Gesture> {
@@ -33,12 +50,7 @@ pub fn detect(j: &xr::HandJointLocations) -> Option<Gesture> {
         (true, false, false, false) => Some(Gesture::Point),
         (true, true, false, false) => Some(Gesture::Peace),
         (false, false, false, true) => Some(Gesture::Little),
+        (true, false, false, true) => Some(Gesture::RockNRoll),
         _ => None,
     }
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub enum Hand {
-    Left,
-    Right,
 }

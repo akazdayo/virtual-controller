@@ -5,21 +5,20 @@ mod config;
 mod gesture;
 mod osc;
 
-use gesture::{Gesture, Hand};
+use gesture::Gesture;
 
-fn apply(
-    sock: &UdpSocket,
-    hand: Hand,
-    gesture: Option<Gesture>,
-    was: Option<Gesture>,
-) -> anyhow::Result<()> {
-    for (h, g, input, v) in config::BINDINGS {
-        if *h != hand {
-            continue;
-        }
-        if gesture == Some(*g) {
+struct Hands {
+    left: Option<Gesture>,
+    right: Option<Gesture>,
+}
+
+fn apply(sock: &UdpSocket, hands: &Hands, was: &Hands) -> anyhow::Result<()> {
+    for (l, r, input, v) in config::BINDINGS {
+        let held = l.matches(hands.left) && r.matches(hands.right);
+        let was_held = l.matches(was.left) && r.matches(was.right);
+        if held {
             osc::send_input(sock, *input, *v)?;
-        } else if was == Some(*g) {
+        } else if was_held {
             osc::send_input(sock, *input, 0.0)?;
         }
     }
@@ -86,8 +85,12 @@ fn main() -> anyhow::Result<()> {
     let mut running = false;
 
     let sock = UdpSocket::bind("127.0.0.1:0")?;
-    let mut was_right = None;
-    let mut was_left = None;
+    let mut was = Hands {
+        left: None,
+        right: None,
+    };
+    let mut was_toggle = false;
+    let mut enabled = true;
 
     loop {
         while let Some(ev) = instance.poll_event(&mut buf)? {
@@ -116,17 +119,34 @@ fn main() -> anyhow::Result<()> {
 
         let t = now(&instance)?;
 
-        let right_gesture = space
-            .locate_hand_joints(&right, t)?
-            .and_then(|j| gesture::detect(&j));
-        apply(&sock, Hand::Right, right_gesture, was_right)?;
-        was_right = right_gesture;
+        let detected = Hands {
+            left: space
+                .locate_hand_joints(&left, t)?
+                .and_then(|j| gesture::detect(&j)),
+            right: space
+                .locate_hand_joints(&right, t)?
+                .and_then(|j| gesture::detect(&j)),
+        };
 
-        let left_gesture = space
-            .locate_hand_joints(&left, t)?
-            .and_then(|j| gesture::detect(&j));
-        apply(&sock, Hand::Left, left_gesture, was_left)?;
-        was_left = left_gesture;
+        let toggle =
+            detected.left == Some(config::TOGGLE) || detected.right == Some(config::TOGGLE);
+        if toggle && !was_toggle {
+            enabled = !enabled;
+            println!("enabled: {}", enabled);
+        }
+        was_toggle = toggle;
+
+        let hands = if enabled {
+            detected
+        } else {
+            Hands {
+                left: None,
+                right: None,
+            }
+        };
+
+        apply(&sock, &hands, &was)?;
+        was = hands;
 
         std::thread::sleep(Duration::from_millis(11));
     }
