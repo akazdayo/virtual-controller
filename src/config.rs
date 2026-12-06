@@ -27,4 +27,4 @@ pub const CLAP_RESET_DISTANCE: f32 = 0.15;
 pub const TOGGLE_HOLD_SECONDS: f32 = 1.5;
 
 // 指が伸びていると判定する距離の比率
-pub const EXTENDED_RATIO: f32 = 1.5;
+pub const EXTENDED_RATIO: f32 = 1.8;
