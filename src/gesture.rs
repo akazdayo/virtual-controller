@@ -27,7 +27,7 @@ impl Cond {
 }
 
 // 2点間の距離
-fn dist(a: xr::Vector3f, b: xr::Vector3f) -> f32 {
+pub fn dist(a: xr::Vector3f, b: xr::Vector3f) -> f32 {
     ((a.x - b.x).powi(2) + (a.y - b.y).powi(2) + (a.z - b.z).powi(2)).sqrt()
 }
 

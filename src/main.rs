@@ -12,6 +12,43 @@ struct Hands {
     right: Option<Gesture>,
 }
 
+fn clap(left: Option<xr::Vector3f>, right: Option<xr::Vector3f>, armed: &mut bool) -> bool {
+    match (left, right) {
+        (Some(left), Some(right)) => {
+            let distance = gesture::dist(left, right);
+            if distance >= config::CLAP_RESET_DISTANCE {
+                *armed = true;
+            } else if distance <= config::CLAP_DISTANCE && *armed {
+                *armed = false;
+                return true;
+            }
+        }
+        _ => *armed = false,
+    }
+    false
+}
+
+fn gesture_toggle(
+    hands: &Hands,
+    gesture: Gesture,
+    start: &mut Option<Instant>,
+    toggled: &mut bool,
+    now: Instant,
+) -> bool {
+    if hands.left != Some(gesture) && hands.right != Some(gesture) {
+        *start = None;
+        *toggled = false;
+    } else if let Some(start) = start {
+        if !*toggled && now.duration_since(*start).as_secs_f32() >= config::TOGGLE_HOLD_SECONDS {
+            *toggled = true;
+            return true;
+        }
+    } else {
+        *start = Some(now);
+    }
+    false
+}
+
 fn apply(sock: &UdpSocket, hands: &Hands, was: &Hands) -> anyhow::Result<()> {
     for (l, r, input, v) in config::BINDINGS {
         let held = l.matches(hands.left) && r.matches(hands.right);
@@ -89,7 +126,8 @@ fn main() -> anyhow::Result<()> {
         left: None,
         right: None,
     };
-    let mut hold_start: Option<Instant> = None;
+    let mut clap_armed = false;
+    let mut hold_start = None;
     let mut toggled = false;
     let mut enabled = true;
 
@@ -120,29 +158,39 @@ fn main() -> anyhow::Result<()> {
 
         let t = now(&instance)?;
 
+        let left_joints = space.locate_hand_joints(&left, t)?;
+        let right_joints = space.locate_hand_joints(&right, t)?;
         let detected = Hands {
-            left: space
-                .locate_hand_joints(&left, t)?
-                .and_then(|j| gesture::detect(&j, config::EXTENDED_RATIO)),
-            right: space
-                .locate_hand_joints(&right, t)?
-                .and_then(|j| gesture::detect(&j, config::EXTENDED_RATIO)),
+            left: left_joints
+                .as_ref()
+                .and_then(|j| gesture::detect(j, config::EXTENDED_RATIO)),
+            right: right_joints
+                .as_ref()
+                .and_then(|j| gesture::detect(j, config::EXTENDED_RATIO)),
         };
 
-        let toggle =
-            detected.left == Some(config::TOGGLE) || detected.right == Some(config::TOGGLE);
-        if !toggle {
-            hold_start = None;
-            toggled = false;
-        } else if let Some(start) = hold_start {
-            let held = start.elapsed().as_secs_f32();
-            if !toggled && held >= config::TOGGLE_HOLD_SECONDS {
-                enabled = !enabled;
-                toggled = true;
-                println!("enabled: {}", enabled);
+        let toggle = match config::TOGGLE_METHOD {
+            config::ToggleMethod::Clap => {
+                let palm = |j: &xr::HandJointLocations| {
+                    j[xr::HandJoint::PALM.into_raw() as usize].pose.position
+                };
+                clap(
+                    left_joints.as_ref().map(palm),
+                    right_joints.as_ref().map(palm),
+                    &mut clap_armed,
+                )
             }
-        } else {
-            hold_start = Some(Instant::now());
+            config::ToggleMethod::Gesture(gesture) => gesture_toggle(
+                &detected,
+                gesture,
+                &mut hold_start,
+                &mut toggled,
+                Instant::now(),
+            ),
+        };
+        if toggle {
+            enabled = !enabled;
+            println!("enabled: {}", enabled);
         }
 
         let hands = if enabled {
