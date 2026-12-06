@@ -1,8 +1,30 @@
 use openxr as xr;
 use std::net::UdpSocket;
 use std::time::Duration;
+mod config;
 mod gesture;
 mod osc;
+
+use gesture::{Gesture, Hand};
+
+fn apply(
+    sock: &UdpSocket,
+    hand: Hand,
+    gesture: Option<Gesture>,
+    was: Option<Gesture>,
+) -> anyhow::Result<()> {
+    for (h, g, input, v) in config::BINDINGS {
+        if *h != hand {
+            continue;
+        }
+        if gesture == Some(*g) {
+            osc::send_input(sock, *input, *v)?;
+        } else if was == Some(*g) {
+            osc::send_input(sock, *input, 0.0)?;
+        }
+    }
+    Ok(())
+}
 
 fn now(instance: &xr::Instance) -> anyhow::Result<xr::Time> {
     let ext = instance
@@ -64,8 +86,8 @@ fn main() -> anyhow::Result<()> {
     let mut running = false;
 
     let sock = UdpSocket::bind("127.0.0.1:0")?;
-    let mut was_pointing = false;
-    let mut was_left_pointing = false;
+    let mut was_right = None;
+    let mut was_left = None;
 
     loop {
         while let Some(ev) = instance.poll_event(&mut buf)? {
@@ -94,27 +116,17 @@ fn main() -> anyhow::Result<()> {
 
         let t = now(&instance)?;
 
-        let pointing = space
+        let right_gesture = space
             .locate_hand_joints(&right, t)?
-            .map_or(false, |j| gesture::is_pointing(&j));
+            .and_then(|j| gesture::detect(&j));
+        apply(&sock, Hand::Right, right_gesture, was_right)?;
+        was_right = right_gesture;
 
-        if pointing {
-            osc::send_move(&sock, 1)?;
-        } else if was_pointing {
-            osc::send_move(&sock, 0)?;
-        }
-        was_pointing = pointing;
-
-        let left_pointing = space
+        let left_gesture = space
             .locate_hand_joints(&left, t)?
-            .map_or(false, |j| gesture::is_pointing(&j));
-
-        if left_pointing {
-            osc::send_look_horizontal(&sock, 1.0)?;
-        } else if was_left_pointing {
-            osc::send_look_horizontal(&sock, 0.0)?;
-        }
-        was_left_pointing = left_pointing;
+            .and_then(|j| gesture::detect(&j));
+        apply(&sock, Hand::Left, left_gesture, was_left)?;
+        was_left = left_gesture;
 
         std::thread::sleep(Duration::from_millis(11));
     }
