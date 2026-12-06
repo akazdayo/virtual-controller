@@ -1,0 +1,10 @@
+[package]
+name = "virtual-controller"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+libc = "0.2.191"
+openxr = "0.23.0"
+rosc = "0.11.4"
