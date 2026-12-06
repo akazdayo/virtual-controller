@@ -19,7 +19,7 @@ pub enum ToggleMethod {
     Gesture(Gesture),
 }
 
-pub const TOGGLE_METHOD: ToggleMethod = ToggleMethod::Clap;
+pub const TOGGLE_METHOD: ToggleMethod = ToggleMethod::Gesture(Gesture::RockNRoll);
 
 // 拍手の検出距離と、次の拍手を受け付けるために手を離す距離（メートル）
 pub const CLAP_DISTANCE: f32 = 0.08;
