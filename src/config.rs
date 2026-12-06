@@ -1,5 +1,5 @@
 use crate::gesture::Cond::{Any, Is};
-use crate::gesture::Gesture::{Little, Open, Peace, Point};
+use crate::gesture::Gesture::{Little, Peace, Point};
 use crate::gesture::{Cond, Gesture};
 use crate::osc;
 use crate::osc::Input;
@@ -17,7 +17,7 @@ pub const BINDINGS: &[(Cond, Cond, Input, f32)] = &[
 pub const TOGGLE: Gesture = Gesture::RockNRoll;
 
 // 指が伸びていると判定する距離の比率
-pub const EXTENDED_RATIO: f32 = 1.5;
+pub const EXTENDED_RATIO: f32 = 1.8;
 
 // on/offを切り替えるまで手の形を保つ秒数
 pub const TOGGLE_HOLD_SECONDS: f32 = 1.5;
