@@ -13,11 +13,18 @@ pub const BINDINGS: &[(Cond, Cond, Input, f32)] = &[
     (Any, Is(Little), osc::JUMP, 1.0),
 ];
 
-// on/offを切り替える手の形
-pub const TOGGLE: Gesture = Gesture::RockNRoll;
+#[allow(dead_code)]
+pub enum ToggleMethod {
+    Clap,
+    Gesture(Gesture),
+}
+
+pub const TOGGLE_METHOD: ToggleMethod = ToggleMethod::Gesture(Gesture::RockNRoll);
+
+// 拍手の検出距離と、次の拍手を受け付けるために手を離す距離（メートル）
+pub const CLAP_DISTANCE: f32 = 0.08;
+pub const CLAP_RESET_DISTANCE: f32 = 0.15;
+pub const TOGGLE_HOLD_SECONDS: f32 = 1.5;
 
 // 指が伸びていると判定する距離の比率
 pub const EXTENDED_RATIO: f32 = 1.8;
-
-// on/offを切り替えるまで手の形を保つ秒数
-pub const TOGGLE_HOLD_SECONDS: f32 = 1.5;
