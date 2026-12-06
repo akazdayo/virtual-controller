@@ -58,12 +58,14 @@ fn main() -> anyhow::Result<()> {
         session.create_reference_space(xr::ReferenceSpaceType::LOCAL, xr::Posef::IDENTITY)?;
 
     let right = session.create_hand_tracker(xr::Hand::RIGHT)?;
+    let left = session.create_hand_tracker(xr::Hand::LEFT)?;
 
     let mut buf = xr::EventDataBuffer::new();
     let mut running = false;
 
     let sock = UdpSocket::bind("127.0.0.1:0")?;
     let mut was_pointing = false;
+    let mut was_left_pointing = false;
 
     loop {
         while let Some(ev) = instance.poll_event(&mut buf)? {
@@ -91,6 +93,7 @@ fn main() -> anyhow::Result<()> {
         }
 
         let t = now(&instance)?;
+
         let pointing = space
             .locate_hand_joints(&right, t)?
             .map_or(false, |j| gesture::is_pointing(&j));
@@ -101,6 +104,17 @@ fn main() -> anyhow::Result<()> {
             osc::send_move(&sock, 0)?;
         }
         was_pointing = pointing;
+
+        let left_pointing = space
+            .locate_hand_joints(&left, t)?
+            .map_or(false, |j| gesture::is_pointing(&j));
+
+        if left_pointing {
+            osc::send_look_horizontal(&sock, 1.0)?;
+        } else if was_left_pointing {
+            osc::send_look_horizontal(&sock, 0.0)?;
+        }
+        was_left_pointing = left_pointing;
 
         std::thread::sleep(Duration::from_millis(11));
     }

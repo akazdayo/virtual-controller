@@ -8,7 +8,7 @@ fn dist(a: xr::Vector3f, b: xr::Vector3f) -> f32 {
 fn extended(j: &xr::HandJointLocations, prox: xr::HandJoint, tip: xr::HandJoint) -> bool {
     let p = |h: xr::HandJoint| j[h.into_raw() as usize].pose.position;
     let w = p(xr::HandJoint::WRIST);
-    dist(w, p(tip)) / dist(w, p(prox)) > 2.0
+    dist(w, p(tip)) / dist(w, p(prox)) > 1.81
 }
 
 pub fn is_pointing(j: &xr::HandJointLocations) -> bool {
