@@ -1,6 +1,6 @@
 use openxr as xr;
 use std::net::UdpSocket;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 mod config;
 mod gesture;
 mod osc;
@@ -89,7 +89,8 @@ fn main() -> anyhow::Result<()> {
         left: None,
         right: None,
     };
-    let mut was_toggle = false;
+    let mut hold_start: Option<Instant> = None;
+    let mut toggled = false;
     let mut enabled = true;
 
     loop {
@@ -122,19 +123,27 @@ fn main() -> anyhow::Result<()> {
         let detected = Hands {
             left: space
                 .locate_hand_joints(&left, t)?
-                .and_then(|j| gesture::detect(&j)),
+                .and_then(|j| gesture::detect(&j, config::EXTENDED_RATIO)),
             right: space
                 .locate_hand_joints(&right, t)?
-                .and_then(|j| gesture::detect(&j)),
+                .and_then(|j| gesture::detect(&j, config::EXTENDED_RATIO)),
         };
 
         let toggle =
             detected.left == Some(config::TOGGLE) || detected.right == Some(config::TOGGLE);
-        if toggle && !was_toggle {
-            enabled = !enabled;
-            println!("enabled: {}", enabled);
+        if !toggle {
+            hold_start = None;
+            toggled = false;
+        } else if let Some(start) = hold_start {
+            let held = start.elapsed().as_secs_f32();
+            if !toggled && held >= config::TOGGLE_HOLD_SECONDS {
+                enabled = !enabled;
+                toggled = true;
+                println!("enabled: {}", enabled);
+            }
+        } else {
+            hold_start = Some(Instant::now());
         }
-        was_toggle = toggle;
 
         let hands = if enabled {
             detected

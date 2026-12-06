@@ -31,18 +31,23 @@ fn dist(a: xr::Vector3f, b: xr::Vector3f) -> f32 {
     ((a.x - b.x).powi(2) + (a.y - b.y).powi(2) + (a.z - b.z).powi(2)).sqrt()
 }
 
-fn extended(j: &xr::HandJointLocations, prox: xr::HandJoint, tip: xr::HandJoint) -> bool {
+fn extended(
+    j: &xr::HandJointLocations,
+    prox: xr::HandJoint,
+    tip: xr::HandJoint,
+    ratio: f32,
+) -> bool {
     let p = |h: xr::HandJoint| j[h.into_raw() as usize].pose.position;
     let w = p(xr::HandJoint::WRIST);
-    dist(w, p(tip)) / dist(w, p(prox)) > 1.81
+    dist(w, p(tip)) / dist(w, p(prox)) > ratio
 }
 
-pub fn detect(j: &xr::HandJointLocations) -> Option<Gesture> {
+pub fn detect(j: &xr::HandJointLocations, ratio: f32) -> Option<Gesture> {
     use xr::HandJoint as H;
-    let index = extended(j, H::INDEX_PROXIMAL, H::INDEX_TIP);
-    let middle = extended(j, H::MIDDLE_PROXIMAL, H::MIDDLE_TIP);
-    let ring = extended(j, H::RING_PROXIMAL, H::RING_TIP);
-    let little = extended(j, H::LITTLE_PROXIMAL, H::LITTLE_TIP);
+    let index = extended(j, H::INDEX_PROXIMAL, H::INDEX_TIP, ratio);
+    let middle = extended(j, H::MIDDLE_PROXIMAL, H::MIDDLE_TIP, ratio);
+    let ring = extended(j, H::RING_PROXIMAL, H::RING_TIP, ratio);
+    let little = extended(j, H::LITTLE_PROXIMAL, H::LITTLE_TIP, ratio);
 
     match (index, middle, ring, little) {
         (true, true, true, true) => Some(Gesture::Open),
